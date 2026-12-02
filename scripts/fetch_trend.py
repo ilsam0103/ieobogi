@@ -68,11 +68,18 @@ def main():
             rows = res["results"][0]["data"]
             pts = [[r["period"], float(r["ratio"])] for r in rows]
             peak = max((p[1] for p in pts), default=0) or 1
+            # 일 단위: 1주·1개월·3개월 보기용. 전체 기간 최고치를 100으로 맞춰
+            # 짧은 기간을 볼 때도 '정점 대비 지금'이 유지되게 한다.
+            body_d = dict(body, timeUnit="date")
+            rows_d = call(url, key_id, key, body_d)["results"][0]["data"]
+            dpts = [[r["period"], float(r["ratio"])] for r in rows_d]
+            dpeak = max((p[1] for p in dpts), default=0) or 1
             out["series"][issue["id"]] = {
                 "keywords": kws,
                 "points": [[p[0], round(p[1] / peak * 100, 1)] for p in pts],
+                "daily": [[p[0], round(p[1] / dpeak * 100, 1)] for p in dpts],
             }
-            print(f"{issue['id']}: {len(pts)}개 구간")
+            print(f"{issue['id']}: 주 {len(pts)}개, 일 {len(dpts)}개")
         except urllib.error.HTTPError as e:
             failed += 1
             print(f"{issue['id']}: HTTP {e.code} {e.read().decode('utf-8', 'ignore')[:300]}")

@@ -81,6 +81,9 @@ svg text{font-size:12px;font-family:"Noto Sans KR",sans-serif}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.rng{display:flex;gap:4px;margin-left:auto;background:var(--soft);border-radius:10px;padding:3px}
+.rng button{border:0;background:none;color:var(--mute);font-weight:700;font-size:13px;padding:6px 10px;border-radius:8px;min-height:32px}
+.rng button.on{background:var(--card);color:var(--ink)}
 .seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;margin-top:24px;gap:4px}
 .seg button{flex:1;border:0;background:none;min-height:44px;border-radius:11px;font-weight:700;color:var(--mute)}
 .seg button.on{background:var(--card);color:var(--ink)}
@@ -180,7 +183,7 @@ function detail(x){
     ${steps(x)}
     ${x.dates.length?`<div class="dd">${x.dates.slice().sort((a,b)=>pd(a.date)-pd(b.date)).map(d=>{const n=dn(d.date);return `<div><span class="dday" style="${n<0?'color:var(--mute)':''}">${n<0?'지남':'D-'+n}</span><span>${esc(d.label)} <span class="hint">· ${ymd(d.date)}</span></span></div>`}).join('')}</div>`:''}
   </section>
-  <section class="box sec"><div class="legend"><span><i style="background:var(--blue)"></i>1차 자료 (정부·기관 발표)</span><span><i style="border:2.5px solid var(--blue)"></i>언론 보도</span><span><i style="background:var(--grey)"></i>예정 일정</span>${TR[x.id]?'<span><i style="background:#c9ced6;border-radius:2px;height:3px"></i>검색 관심도</span>':''}</div>
+  <section class="box sec"><div class="legend"><span><i style="background:var(--blue)"></i>1차 자료 (정부·기관 발표)</span><span><i style="border:2.5px solid var(--blue)"></i>언론 보도</span><span><i style="background:var(--grey)"></i>예정 일정</span>${TR[x.id]?'<span><i style="background:#c9ced6;border-radius:2px;height:3px"></i>검색 관심도</span>':''}<div class="rng" role="group" aria-label="그래프 기간">${[['w','1주'],['m','1개월'],['q','3개월'],['all','전체']].map(r=>`<button data-rng="${r[0]}" class="${rng===r[0]?'on':''}" aria-pressed="${rng===r[0]}">${r[1]}</button>`).join('')}</div></div>
     <div class="fig" id="figw"><svg id="tlc" role="img" aria-label="진행 기록 타임라인"></svg></div></section>
   <div class="seg" role="tablist">${[['fact','진행 기록'],['stat','관련 통계']].map(([k,t])=>`<button role="tab" data-tab="${k}" class="${tab===k?'on':''}" aria-selected="${tab===k}">${t}</button>`).join('')}</div>
   <div id="panel"></div>
@@ -203,14 +206,23 @@ function panel(x){
   }
 }
 
+let rng='q';const RD={w:7,m:30,q:90};
 const fullWeeks=x=>(TR[x.id]&&TR[x.id].points||[]).filter(p=>dn(p[0])<=-7);
 const nowInt=x=>{const f=fullWeeks(x);return f.length?Math.round(f[f.length-1][1]):null};
 function chart(s,x){
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-  const tr=fullWeeks(x).map(p=>[pd(p[0]),+p[1]]);
-  const ev=x.events.map(e=>pd(e.date)),fu=x.dates.map(d=>pd(d.date));
-  const all=[...ev,...fu,T,...tr.map(p=>p[0])];let a=Math.min(...all),b=Math.max(...all);
-  const pad=(b-a)*.03||864e5*7;a-=pad;b+=pad;
+  let tr,a,b,pad,evs=x.events,dts=x.dates;const N=RD[rng];
+  if(N){
+    a=+T-N*864e5;b=+T+Math.max(N*.08,1.5)*864e5;pad=0;
+    const dl=(TR[x.id]&&TR[x.id].daily)||[];
+    tr=(dl.length?dl.filter(p=>dn(p[0])<0):fullWeeks(x)).map(p=>[pd(p[0]),+p[1]]);
+    const prev=tr.filter(p=>p[0]<a).pop();tr=tr.filter(p=>p[0]>=a);if(prev&&dl.length)tr.unshift([a,prev[1]]);
+    evs=evs.filter(e=>pd(e.date)>=a&&pd(e.date)<=b);dts=dts.filter(d=>pd(d.date)>=a&&pd(d.date)<=b);
+  }else{
+    tr=fullWeeks(x).map(p=>[pd(p[0]),+p[1]]);
+    const all=[...x.events.map(e=>pd(e.date)),...x.dates.map(d=>pd(d.date)),T,...tr.map(p=>p[0])];a=Math.min(...all);b=Math.max(...all);
+    pad=(b-a)*.03||864e5*7;a-=pad;b+=pad;
+  }
   const L=12,R=12,X=t=>L+(t-a)/(b-a)*(W-L-R);
   const has=tr.length>1, top=22, iy=has?H*.52:0;
   const y1=has?iy+30:H*.34,y2=has?iy+62:H*.62,ax=H-30;
@@ -222,17 +234,18 @@ function chart(s,x){
     g+=`<defs><linearGradient id="ig" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#eef0f4" stop-opacity=".28"/><stop offset="1" stop-color="#eef0f4" stop-opacity="0"/></linearGradient></defs>`;
     g+=`<line x1="${L}" x2="${W-R}" y1="${iy}" y2="${iy}" stroke="var(--line)"/>`;
     g+=`<path d="${line}L${X(last[0])},${iy}L${X(tr[0][0])},${iy}Z" fill="url(#ig)"/><path d="${line}" fill="none" stroke="#c9ced6" stroke-width="2.5" stroke-linejoin="round"/>`;
-    g+=`<circle cx="${X(pk[0])}" cy="${Y(pk[1])}" r="4.5" fill="#eef0f4"/><text x="${X(pk[0])+(X(pk[0])>W-90?-8:8)}" y="${Y(pk[1])+4}" text-anchor="${X(pk[0])>W-90?'end':'start'}" fill="#eef0f4" font-weight="700">정점</text>`;
+    g+=`<circle cx="${X(pk[0])}" cy="${Y(pk[1])}" r="4.5" fill="#eef0f4"/><text x="${X(pk[0])+(X(pk[0])>W-90?-8:8)}" y="${Y(pk[1])+4}" text-anchor="${X(pk[0])>W-90?'end':'start'}" fill="#eef0f4" font-weight="700">${pk[1]>=99.5?'정점':'기간 최고 '+Math.round(pk[1])}</text>`;
     g+=`<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="4.5" fill="var(--grey)" stroke="#eef0f4" stroke-width="2"/>`;
-    g+=`<text x="${L}" y="${top-6}" fill="var(--mute)">검색 관심도 (정점=100) · 지난주 ${Math.round(last[1])}</text>`;
+    g+=`<text x="${L}" y="${top-6}" fill="var(--mute)">검색 관심도 (전체 기간 최고=100) · ${N?'최근 '+Math.round(last[1]):'지난주 '+Math.round(last[1])}</text>`;
   }
   g+=`<line x1="${L}" x2="${W-R}" y1="${ax}" y2="${ax}" stroke="var(--line)" stroke-width="2"/>`;
   g+=`<text x="${L}" y="${y1-12}" fill="var(--mute)">1차 자료</text><text x="${L}" y="${y2-12}" fill="var(--mute)">보도</text>`;
   const tx=X(T);g+=`<line x1="${tx}" x2="${tx}" y1="10" y2="${ax}" stroke="var(--ink)" stroke-dasharray="3 4" opacity=".5"/><text x="${tx}" y="${H-8}" text-anchor="middle" fill="var(--ink)" font-weight="700">오늘</text>`;
   const st=new Date(a+pad);
-  if(X(+st)<tx-60)g+=`<text x="${X(+st)}" y="${H-8}" fill="var(--mute)">${st.getFullYear()+'.'+(st.getMonth()+1)}</text>`;
-  x.dates.forEach(d=>{const cx=X(pd(d.date));g+=`<rect x="${cx-6}" y="${y1-6}" width="12" height="12" transform="rotate(45 ${cx} ${y1})" fill="var(--grey)"><title>${esc(ymd(d.date)+' 예정 · '+d.label)}</title></rect>`});
-  x.events.forEach(e=>{const cx=X(pd(e.date)),pri=e.type==='1차 자료',y=pri?y1:y2;
+  if(X(+st)<tx-60)g+=`<text x="${X(+st)}" y="${H-8}" fill="var(--mute)">${N?(st.getMonth()+1)+'.'+st.getDate():st.getFullYear()+'.'+(st.getMonth()+1)}</text>`;
+  if(N){const later=x.dates.filter(d=>pd(d.date)>b).length;if(later)g+=`<text x="${W-R}" y="${y1+4}" text-anchor="end" fill="var(--mute)">이후 일정 ${later}건 →</text>`}
+  dts.forEach(d=>{const cx=X(pd(d.date));g+=`<rect x="${cx-6}" y="${y1-6}" width="12" height="12" transform="rotate(45 ${cx} ${y1})" fill="var(--grey)"><title>${esc(ymd(d.date)+' 예정 · '+d.label)}</title></rect>`});
+  evs.forEach(e=>{const cx=X(pd(e.date)),pri=e.type==='1차 자료',y=pri?y1:y2;
     g+=`<line x1="${cx}" x2="${cx}" y1="${has?top:y+8}" y2="${ax}" stroke="var(--blue)" opacity="${has?.18:.25}"/><circle cx="${cx}" cy="${y}" r="7" fill="${pri?'var(--blue)':'var(--bg)'}" stroke="var(--blue)" stroke-width="3"><title>${esc(ymd(e.date)+' · '+e.text)}</title></circle>`});
   s.innerHTML=g;
 }
@@ -243,6 +256,7 @@ function route(){
 }
 document.addEventListener('click',e=>{
   const c=e.target.closest('[data-cat]');if(c){cat=c.dataset.cat;home();return}
+  const r=e.target.closest('[data-rng]');if(r){rng=r.dataset.rng;document.querySelectorAll('[data-rng]').forEach(z=>{z.classList.toggle('on',z===r);z.setAttribute('aria-pressed',z===r)});const s=document.getElementById('tlc'),x=byId[decodeURIComponent(location.hash.slice(1))];if(s&&x)chart(s,x);return}
   const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;document.querySelectorAll('[data-tab]').forEach(z=>{z.classList.toggle('on',z===t);z.setAttribute('aria-selected',z===t)});panel(byId[decodeURIComponent(location.hash.slice(1))]);}
 });
 window.addEventListener('hashchange',()=>{tab='fact';route();window.scrollTo(0,0)});
