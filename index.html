@@ -138,6 +138,13 @@ footer{margin:48px 0 40px;font-size:13px;color:var(--mute);line-height:1.8}
 .memo summary{cursor:pointer;font-weight:700;color:var(--mute);padding:10px 0;list-style:none}
 .blank{background:var(--card);border:1px dashed var(--line);border-radius:20px;padding:28px;text-align:center;color:var(--mute)}
 .blank a{color:var(--blue);font-weight:700}
+.acct{margin-left:10px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap}
+.acct.on{color:var(--blue);border-color:color-mix(in srgb,var(--blue) 40%,transparent)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog input{width:100%;font:16px "Noto Sans KR",sans-serif;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);margin:12px 0 10px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--blue);color:#fff;font-weight:700}
+.btn.g{background:var(--soft);color:var(--ink)}
 @media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.nav{margin-left:auto}.nav a{padding:8px 10px;font-size:14px}.ev .more{padding-left:4px}.ev summary{grid-template-columns:3em 12px minmax(0,1fr)}.ev summary .ar{display:none}.item{grid-template-columns:52px minmax(0,1fr);gap:12px}.item .r{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.ring{width:52px;height:52px}.upd{display:none}}
 </style>
@@ -147,12 +154,18 @@ footer{margin:48px 0 40px;font-size:13px;color:var(--mute);line-height:1.8}
   <a class="logo" href="#home"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 8 C 9 2, 12 18, 25 16" fill="none" stroke="#c9ced6" stroke-width="3.5" stroke-linecap="round"/><circle cx="9" cy="23" r="2.6" fill="#5b8cff"/><circle cx="16" cy="23" r="2.6" fill="#5b8cff"/><circle cx="23" cy="23" r="2.6" fill="#5b8cff"/></svg>이어보기</a>
   <nav class="nav"><a href="#home" id="n-hot">요즘 뜨는</a><a href="#my" id="n-my">내 이슈</a></nav>
   <span class="upd" id="upd"></span>
+  <button class="acct" id="acct" type="button">로그인</button>
 </div></header>
+<dialog id="lg" aria-labelledby="lgt"><h2 id="lgt">이메일로 로그인</h2><div id="lgb"></div></dialog>
 <main class="wrap"><div id="app"><p class="dt">불러오는 중…</p></div>
 <footer>매일 아침 Claude가 보도와 공식 자료로 업데이트해요. 틀릴 수 있으니 중요한 판단 전엔 출처를 확인하세요. 개인 이름 없이 사건 단위로 기록해요.</footer>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 {
+// Supabase: 담은 목록을 계정에 저장 (공개용 키, 실제 보호는 데이터베이스 접근 규칙)
+const SB=window.supabase?window.supabase.createClient('https://iszpmbpqqkjrwdtyozbk.supabase.co','sb_publishable_OLKRn0QNtuBOEVQNJiNZrA_0Ejn1x26',{auth:{flowType:'implicit',persistSession:true,detectSessionInUrl:true}}):null;
+let user=null,savedAt={};
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const safeUrl=u=>/^https?:\/\//.test(u||'')?esc(u):'#';
@@ -165,7 +178,47 @@ const get=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}ca
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let TR={},D=null,byId={},cat='all',tab='fact',memo=get('iy-live-memo',{}),ro=null,saved=new Set(get('iy-saved',['taxexam','commission','mortgage']));
 const isSaved=id=>saved.has(id);
-const toggleSave=id=>{saved.has(id)?saved.delete(id):saved.add(id);put('iy-saved',[...saved]);navCount()};
+const toggleSave=id=>{const add=!saved.has(id);add?saved.add(id):saved.delete(id);put('iy-saved',[...saved]);navCount();if(user)pushSave(id,add)};
+async function pushSave(id,add){
+  try{
+    if(add){
+      const {data,error}=await SB.from('saves').update({removed_at:null}).eq('issue_id',id).select('issue_id,saved_at');
+      if(error)throw error;
+      if(!data.length){const r=await SB.from('saves').insert({issue_id:id}).select('issue_id,saved_at');if(r.error)throw r.error;if(r.data[0])savedAt[id]=r.data[0].saved_at}
+      else savedAt[id]=data[0].saved_at;
+    }else{
+      const {error}=await SB.from('saves').update({removed_at:new Date().toISOString()}).eq('issue_id',id);if(error)throw error;
+    }
+  }catch(e){console.warn('save sync failed',e);alert('저장 동기화에 실패했어요. 새로고침 후 다시 시도해 주세요.')}
+}
+async function pullSaves(){
+  const {data,error}=await SB.from('saves').select('issue_id,saved_at,removed_at');
+  if(error){console.warn(error);return}
+  const active=data.filter(r=>!r.removed_at),known=new Set(data.map(r=>r.issue_id));
+  const mk='iy-migrated-'+user.id;
+  if(!get(mk,false)){
+    // 처음 로그인한 기기: 이 기기에 담아둔 것 중 계정에 기록이 없는 것만 옮긴다
+    for(const id of saved)if(!known.has(id)&&byId[id])await pushSave(id,true);
+    put(mk,true);return pullSaves();
+  }
+  saved=new Set(active.map(r=>r.issue_id));savedAt={};active.forEach(r=>savedAt[r.issue_id]=r.saved_at);
+  put('iy-saved',[...saved]);navCount();if(D)route();
+}
+function acctUI(){const b=document.getElementById('acct');b.textContent=user?'☁ 동기화 중':'로그인';b.classList.toggle('on',!!user)}
+function openLogin(){
+  const d=document.getElementById('lg'),b=document.getElementById('lgb');
+  if(!SB){b.innerHTML='<p class="hint">로그인 기능을 불러오지 못했어요. 새로고침해 주세요.</p><button class="btn g" data-close>닫기</button>'}
+  else if(user){b.innerHTML=`<p class="hint">${esc(user.email||'')} 계정으로 담은 목록을 동기화하고 있어요.</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn g" data-logout>로그아웃</button><button class="btn" data-close>닫기</button></div>`}
+  else{
+    b.innerHTML=`<p class="hint">로그인하면 휴대폰과 노트북에서 담은 목록이 같아져요. 비밀번호 없이, 메일로 온 링크를 누르면 돼요.</p><form id="lgf"><input type="email" id="lge" required autocomplete="email" placeholder="이메일 주소"><div style="display:flex;gap:8px"><button class="btn" type="submit">로그인 링크 받기</button><button class="btn g" type="button" data-close>닫기</button></div></form><p class="hint" id="lgs" style="margin-top:10px"></p>`;
+    document.getElementById('lgf').addEventListener('submit',async ev=>{
+      ev.preventDefault();const st=document.getElementById('lgs');st.textContent='보내는 중…';
+      const {error}=await SB.auth.signInWithOtp({email:document.getElementById('lge').value.trim(),options:{emailRedirectTo:location.origin+'/#my'}});
+      st.textContent=error?('보내지 못했어요: '+(/rate/i.test(error.message)?'잠시 뒤 다시 시도해 주세요 (발송 횟수 제한)':error.message)):'메일을 보냈어요. 메일의 링크를 누르면 로그인돼요.';
+    });
+  }
+  d.showModal();
+}
 const navCount=()=>{const n=[...saved].filter(id=>byId[id]).length;document.getElementById('n-my').innerHTML='내 이슈'+(n?` <span class="cnt">${n}</span>`:'')};
 const saveBtn=(x,big)=>`<button class="save ${isSaved(x.id)?'on':''} ${big?'big':''}" data-save="${esc(x.id)}" aria-pressed="${isSaved(x.id)}">${isSaved(x.id)?'✓ 담음':'+ 담기'}</button>`;
 const sh=e=>e.short||e.text;
@@ -233,9 +286,9 @@ function my(){
   app.innerHTML=`<h1 style="margin-top:24px">내 이슈 ${pool.length}개${fresh?` 중 <b>${fresh}개</b>에 이번 주 새 진행`:''}</h1>
   <div class="list">${pool.map(x=>{const l=last(x),nw=l&&dn(l.date)>=-7,ni=nowInt(x);
     return `<a class="item" href="#${esc(x.id)}">${ring(x)}<div><div class="t">${esc(x.title)}</div><div class="s">${l?md(l.date)+' · '+esc(sh(l)):'기록 없음'}</div></div>
-    <div class="r">${nw?'<span class="pill new">새 진행</span>':''}${ni!==null?`<span class="hint">관심 ${ni}%</span>`:''}</div></a>`}).join('')}</div>
+    <div class="r">${nw?'<span class="pill new">새 진행</span>':''}${ni!==null?`<span class="hint">관심 ${ni}%</span>`:''}${savedAt[x.id]?`<span class="hint">담은 지 ${Math.max(1,Math.floor((Date.now()-new Date(savedAt[x.id]))/864e5)+1)}일째</span>`:''}</div></a>`}).join('')}</div>
   ${up.length?`<section class="box" style="margin-top:20px"><h2>다가오는 일정</h2><ul class="feed">${up.map(({d,x})=>`<li><a href="#${esc(x.id)}"><span class="dday">D-${dn(d.date)}</span><span><span class="x">${esc(d.label)}</span><small>${esc(x.title)}</small></span></a></li>`).join('')}</ul></section>`:''}
-  <p class="hint" style="margin-top:12px">관심 %는 지난주 검색량이 정점의 몇 %인지예요. 담은 목록은 이 기기에 저장돼요.</p>`;
+  <p class="hint" style="margin-top:12px">관심 %는 지난주 검색량이 정점의 몇 %인지예요. ${user?'담은 목록은 계정에 저장돼 다른 기기에서도 같아요.':'담은 목록은 이 기기에만 저장돼요. 오른쪽 위 로그인을 하면 다른 기기와 같아져요.'}</p>`;
 }
 
 function detail(x){
@@ -329,6 +382,9 @@ function route(){
   if(byId[h])detail(byId[h]);else if(h==='my')my();else home();
 }
 document.addEventListener('click',e=>{
+  if(e.target.closest('#acct')){openLogin();return}
+  if(e.target.closest('[data-close]')){document.getElementById('lg').close();return}
+  if(e.target.closest('[data-logout]')){SB.auth.signOut();document.getElementById('lg').close();return}
   const sv=e.target.closest('[data-save]');if(sv){e.preventDefault();e.stopPropagation();toggleSave(sv.dataset.save);const on=isSaved(sv.dataset.save);sv.classList.toggle('on',on);sv.setAttribute('aria-pressed',on);sv.textContent=on?'✓ 담음':'+ 담기';return}
   const c=e.target.closest('[data-cat]');if(c){cat=c.dataset.cat;home();return}
   const r=e.target.closest('[data-rng]');if(r){rng=r.dataset.rng;document.querySelectorAll('[data-rng]').forEach(z=>{z.classList.toggle('on',z===r);z.setAttribute('aria-pressed',z===r)});const s=document.getElementById('tlc'),x=byId[decodeURIComponent(location.hash.slice(1))];if(s&&x)chart(s,x);return}
@@ -340,6 +396,11 @@ fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status
   D=j;D.issues=(D.issues||[]).filter(x=>x&&x.id&&Array.isArray(x.events)&&Array.isArray(x.stages));D.issues.forEach(x=>{x.dates=x.dates||[];byId[x.id]=x});
   if(D.updated){const u=new Date(D.updated);document.getElementById('upd').textContent='업데이트 '+(u.getMonth()+1)+'.'+u.getDate()+' '+String(u.getHours()).padStart(2,'0')+':'+String(u.getMinutes()).padStart(2,'0')}
   navCount();route();
+  if(SB){
+    SB.auth.onAuthStateChange((ev,ses)=>{const u=ses?ses.user:null,was=user&&user.id;user=u;acctUI();
+      if(u&&was!==u.id){if(/access_token|error_description/.test(location.hash))history.replaceState(null,'','#my');setTimeout(pullSaves,0)}
+      if(!u&&was){savedAt={};if(D)route()}});
+  }
 }).catch(()=>{app.innerHTML='<div class="err"><h2>데이터를 불러오지 못했어요</h2><p class="hint">잠시 뒤 새로고침해 주세요.</p></div>'});
 }
 </script>
