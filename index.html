@@ -173,7 +173,7 @@ function detail(x){
   <div class="kpis">
     <div class="kpi"><b class="b">${esc(stageName(x))}</b><span>현재 단계 (${Math.min(x.cur+1,x.stages.length)}/${x.stages.length})</span></div>
     <div class="kpi"><b>${l?ymd(l.date):'—'}</b><span>최근 진행</span></div>
-    ${TR[x.id]&&TR[x.id].points&&TR[x.id].points.length?`<div class="kpi"><b>${Math.round(TR[x.id].points[TR[x.id].points.length-1][1])}%</b><span>지금 검색 관심도 (정점 대비)</span></div>`:`<div class="kpi"><b>${x.events.length}건</b><span>전체 기록</span></div>`}
+    ${nowInt(x)!==null?`<div class="kpi"><b>${nowInt(x)}%</b><span>지난주 검색 관심도 (정점 대비)</span></div>`:`<div class="kpi"><b>${x.events.length}건</b><span>전체 기록</span></div>`}
     <div class="kpi"><b class="${nx?'b':''}">${nx?'D-'+dn(nx.date):'—'}</b><span>다음 일정</span></div>
   </div>
   <section class="box"><div class="hd" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">지금 어디까지 왔나</h2><span class="hint">공식 확인된 단계만 반영</span></div>
@@ -203,9 +203,11 @@ function panel(x){
   }
 }
 
+const fullWeeks=x=>(TR[x.id]&&TR[x.id].points||[]).filter(p=>dn(p[0])<=-7);
+const nowInt=x=>{const f=fullWeeks(x);return f.length?Math.round(f[f.length-1][1]):null};
 function chart(s,x){
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-  const tr=(TR[x.id]&&TR[x.id].points||[]).map(p=>[pd(p[0]),+p[1]]);
+  const tr=fullWeeks(x).map(p=>[pd(p[0]),+p[1]]);
   const ev=x.events.map(e=>pd(e.date)),fu=x.dates.map(d=>pd(d.date));
   const all=[...ev,...fu,T,...tr.map(p=>p[0])];let a=Math.min(...all),b=Math.max(...all);
   const pad=(b-a)*.03||864e5*7;a-=pad;b+=pad;
@@ -222,7 +224,7 @@ function chart(s,x){
     g+=`<path d="${line}L${X(last[0])},${iy}L${X(tr[0][0])},${iy}Z" fill="url(#ig)"/><path d="${line}" fill="none" stroke="#c9ced6" stroke-width="2.5" stroke-linejoin="round"/>`;
     g+=`<circle cx="${X(pk[0])}" cy="${Y(pk[1])}" r="4.5" fill="#eef0f4"/><text x="${X(pk[0])+(X(pk[0])>W-90?-8:8)}" y="${Y(pk[1])+4}" text-anchor="${X(pk[0])>W-90?'end':'start'}" fill="#eef0f4" font-weight="700">정점</text>`;
     g+=`<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="4.5" fill="var(--grey)" stroke="#eef0f4" stroke-width="2"/>`;
-    g+=`<text x="${L}" y="${top-6}" fill="var(--mute)">검색 관심도 (정점=100) · 지금 ${Math.round(last[1])}</text>`;
+    g+=`<text x="${L}" y="${top-6}" fill="var(--mute)">검색 관심도 (정점=100) · 지난주 ${Math.round(last[1])}</text>`;
   }
   g+=`<line x1="${L}" x2="${W-R}" y1="${ax}" y2="${ax}" stroke="var(--line)" stroke-width="2"/>`;
   g+=`<text x="${L}" y="${y1-12}" fill="var(--mute)">1차 자료</text><text x="${L}" y="${y2-12}" fill="var(--mute)">보도</text>`;
