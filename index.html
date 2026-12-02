@@ -214,7 +214,9 @@ function chart(s,x){
   let tr,a,b,pad,evs=x.events,dts=x.dates;const N=RD[rng];
   if(N){
     a=+T-N*864e5;b=+T+Math.max(N*.08,1.5)*864e5;pad=0;
-    const dl=(TR[x.id]&&TR[x.id].daily)||[];
+    const raw=(TR[x.id]&&TR[x.id].daily)||[],dm=new Map(raw.map(p=>[p[0],p[1]])),dl=[];
+    // 네이버는 검색이 거의 없는 날을 빼고 주므로 빈 날을 0으로 채운다
+    if(raw.length)for(let t=new Date(pd(raw[0][0]));t<T;t.setDate(t.getDate()+1)){const k=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');dl.push([k,dm.get(k)||0])}
     tr=(dl.length?dl.filter(p=>dn(p[0])<0):fullWeeks(x)).map(p=>[pd(p[0]),+p[1]]);
     const prev=tr.filter(p=>p[0]<a).pop();tr=tr.filter(p=>p[0]>=a);if(prev&&dl.length)tr.unshift([a,prev[1]]);
     evs=evs.filter(e=>pd(e.date)>=a&&pd(e.date)<=b);dts=dts.filter(d=>pd(d.date)>=a&&pd(d.date)<=b);
