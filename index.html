@@ -214,9 +214,9 @@ function heatLabel(x){
   return '<span>검색 비슷</span>';
 }
 function home(){
-  const cats=[...new Set(D.issues.map(x=>x.cat))];
+  const cats=[...new Set(D.issues.filter(x=>!x.archived||isSaved(x.id)).map(x=>x.cat))];
   const score=x=>{const h=heat(x),l=last(x),age=l?-dn(l.date):99;return (h?Math.min(h.r,5):1)+(age<=7?1:0)};
-  const pool=D.issues.filter(x=>cat==='all'||x.cat===cat).sort((a,b)=>score(b)-score(a));
+  const pool=D.issues.filter(x=>(!x.archived||isSaved(x.id))&&(cat==='all'||x.cat===cat)).sort((a,b)=>score(b)-score(a));
   app.innerHTML=`<h1 style="margin-top:24px">요즘 뜨는 이슈</h1>
   <div class="chips">${['all',...cats].map(c=>`<button class="tg" data-cat="${esc(c)}" aria-pressed="${cat===c}">${c==='all'?'전체':esc(c)}</button>`).join('')}</div>
   <div class="hot">${pool.map(x=>{const l=last(x);
