@@ -245,7 +245,7 @@ function chart(s,x){
   const tx=X(T);g+=`<line x1="${tx}" x2="${tx}" y1="10" y2="${ax}" stroke="var(--ink)" stroke-dasharray="3 4" opacity=".5"/><text x="${tx}" y="${H-8}" text-anchor="middle" fill="var(--ink)" font-weight="700">오늘</text>`;
   const st=new Date(a+pad);
   if(X(+st)<tx-60)g+=`<text x="${X(+st)}" y="${H-8}" fill="var(--mute)">${N?(st.getMonth()+1)+'.'+st.getDate():st.getFullYear()+'.'+(st.getMonth()+1)}</text>`;
-  if(N){const later=x.dates.filter(d=>pd(d.date)>b).length;if(later)g+=`<text x="${W-R}" y="${y1+4}" text-anchor="end" fill="var(--mute)">이후 일정 ${later}건 →</text>`}
+  if(N){const later=x.dates.filter(d=>pd(d.date)>b).length;if(later)g+=`<text x="${W-R}" y="${ax-8}" text-anchor="end" fill="var(--mute)">이후 일정 ${later}건 →</text>`}
   dts.forEach(d=>{const cx=X(pd(d.date));g+=`<rect x="${cx-6}" y="${y1-6}" width="12" height="12" transform="rotate(45 ${cx} ${y1})" fill="var(--grey)"><title>${esc(ymd(d.date)+' 예정 · '+d.label)}</title></rect>`});
   evs.forEach(e=>{const cx=X(pd(e.date)),pri=e.type==='1차 자료',y=pri?y1:y2;
     g+=`<line x1="${cx}" x2="${cx}" y1="${has?top:y+8}" y2="${ax}" stroke="var(--blue)" opacity="${has?.18:.25}"/><circle cx="${cx}" cy="${y}" r="7" fill="${pri?'var(--blue)':'var(--bg)'}" stroke="var(--blue)" stroke-width="3"><title>${esc(ymd(e.date)+' · '+e.text)}</title></circle>`});
