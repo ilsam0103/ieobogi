@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이어보기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE personal daily tracker, calm night mode
+   IDEA a delivery-tracking board for social issues: where each one is now
+   PICTURE stage rings and a timeline of official records vs press reports
+   COLOUR near-black ground, light ink, one blue accent
+   TYPE Noto Sans KR 900 / 400-700
+   LAYOUT today summary, updates + upcoming side by side, issue list; detail page per issue */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#0d0f13;--ink:#eef0f4;--mute:#8a92a0;--line:#252a33;--soft:#1a1e25;--card:#14171d;--blue:#5b8cff;--grey:#4a515d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(4vw,16px)}
+.bar{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:12px;height:60px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:900;font-size:19px;letter-spacing:-.03em}
+.upd{margin-left:auto;font-size:13px;color:var(--mute)}
+h1{font-weight:900;font-size:clamp(24px,3.6vw,34px);line-height:1.3;letter-spacing:-.035em;margin:6px 0 16px;text-wrap:balance}
+h1 b{color:var(--blue)}
+h2{font-weight:900;font-size:20px;letter-spacing:-.03em;margin:0 0 12px}
+.dt{font-size:14px;font-weight:700;color:var(--mute);padding-top:26px}
+.pill{display:inline-flex;align-items:center;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.pill.b{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.hint{font-size:13px;color:var(--mute)}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-bottom:28px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(16px,2.6vw,22px)}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.feed a{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:10px;padding:8px;border-radius:12px}
+.feed a:hover{background:var(--soft)}
+.feed .d{font-size:13px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;padding-top:2px}
+.feed .x{font-size:15px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.feed small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.dday{font-weight:900;color:var(--blue);white-space:nowrap;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}
+.tg{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;font-size:14px;font-weight:700;color:var(--mute)}
+.tg[aria-pressed=true]{border-color:var(--blue);color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent)}
+.list{display:grid;gap:12px}
+.item{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;transition:background .2s}
+.item:hover{background:var(--soft)}
+.ring{width:60px;height:60px}
+.item .t{font-weight:900;font-size:17px;letter-spacing:-.02em;line-height:1.35}
+.item .s{font-size:14px;color:var(--mute);margin-top:3px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.item .r{display:grid;justify-items:end;gap:6px}
+.new{background:var(--blue);color:#fff}
+.back{display:inline-flex;align-items:center;font-weight:700;color:var(--mute);font-size:15px;padding-top:18px;min-height:44px}
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}
+.chain .cp{border:1.5px solid var(--blue);color:var(--blue);background:none}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.kpi b{display:block;font-size:clamp(18px,2.6vw,24px);font-weight:900;letter-spacing:-.02em;line-height:1.25;margin-bottom:4px}
+.kpi b.b{color:var(--blue)}
+.kpi span{font-size:13px;color:var(--mute)}
+.sec{margin-top:16px}
+.sec .hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.steps{display:flex;overflow-x:auto;padding:10px 2px 6px;scrollbar-width:none}
+.step{flex:1 0 96px;position:relative;text-align:center;font-size:13px;line-height:1.35;color:var(--mute);padding:0 4px}
+.step::before{content:"";position:absolute;top:12px;left:-50%;width:100%;height:3px;background:var(--line)}
+.step:first-child::before{display:none}
+.step.done::before,.step.cur::before{background:var(--blue)}
+.step .dot{width:27px;height:27px;border-radius:50%;margin:0 auto 8px;position:relative;z-index:1;background:var(--soft);border:3px solid var(--line);display:grid;place-items:center}
+.step.done{color:var(--ink)}
+.step.done .dot{background:var(--blue);border-color:var(--blue)}
+.step.cur{color:var(--ink);font-weight:700}
+.step.cur .dot{border-color:var(--blue);background:var(--bg);box-shadow:0 0 0 6px color-mix(in srgb,var(--blue) 22%,transparent)}
+.step.cur .dot::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--blue)}
+.dd{display:grid;gap:8px;margin-top:12px}
+.dd div{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:14px;padding:10px 14px}
+.fig{position:relative;height:170px;margin-top:4px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-size:12px;font-family:"Noto Sans KR",sans-serif}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;margin-top:24px;gap:4px}
+.seg button{flex:1;border:0;background:none;min-height:44px;border-radius:11px;font-weight:700;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink)}
+.tl{list-style:none;margin:10px 0 0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:7px;top:14px;bottom:14px;width:2px;background:var(--line)}
+.tl li{position:relative;padding:12px 0 12px 32px}
+.tl li::before{content:"";position:absolute;left:0;top:18px;width:16px;height:16px;border-radius:50%;border:3px solid var(--blue);background:var(--bg)}
+.tl li.p::before{background:var(--blue)}
+.tl .d{font-size:13px;font-weight:700;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tl .x{font-size:16px;margin:3px 0}
+.tl a.src{font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+.tl a.src:hover{color:var(--blue)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin-top:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stat b{display:block;font-size:26px;font-weight:900;letter-spacing:-.02em;margin:4px 0;white-space:nowrap}
+textarea{width:100%;min-height:110px;font:16px/1.6 "Noto Sans KR",sans-serif;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--soft);color:var(--ink);resize:vertical}
+.log{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:14px}
+.log li{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:10px;color:var(--mute)}
+.log li span:last-child{color:var(--ink)}
+.empty{color:var(--mute);font-size:14px;padding:6px 8px}
+.err{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;margin-top:30px}
+footer{margin:48px 0 40px;font-size:13px;color:var(--mute);line-height:1.8}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.item{grid-template-columns:52px minmax(0,1fr);gap:12px}.item .r{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.ring{width:52px;height:52px}.upd{display:none}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="logo" href="#home"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 8 C 9 2, 12 18, 25 16" fill="none" stroke="#c9ced6" stroke-width="3.5" stroke-linecap="round"/><circle cx="9" cy="23" r="2.6" fill="#5b8cff"/><circle cx="16" cy="23" r="2.6" fill="#5b8cff"/><circle cx="23" cy="23" r="2.6" fill="#5b8cff"/></svg>이어보기</a>
+  <span class="upd" id="upd"></span>
+</div></header>
+<main class="wrap"><div id="app"><p class="dt">불러오는 중…</p></div>
+<footer>매일 아침 Claude가 공개된 보도와 공식 자료를 찾아 업데이트해요. AI가 정리한 내용이라 틀릴 수 있으니 중요한 판단 전에는 출처를 확인하세요.<br>진행 단계는 공식 발표나 1차 자료로 확인된 것만 반영하고, 개인 이름 대신 사건 단위로 기록해요.</footer>
+</main>
+<script>
+{
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const safeUrl=u=>/^https?:\/\//.test(u||'')?esc(u):'#';
+const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const T=new Date();T.setHours(0,0,0,0);
+const dn=s=>Math.round((pd(s)-T)/864e5);
+const md=s=>{const d=pd(s);return (d.getMonth()+1)+'.'+d.getDate()};
+const ymd=s=>{const d=pd(s);return d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate()};
+const get=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let TR={},D=null,byId={},cat='all',tab='fact',memo=get('iy-live-memo',{}),ro=null;
+
+const sorted=x=>x.events.slice().sort((a,b)=>pd(b.date)-pd(a.date));
+const last=x=>sorted(x)[0];
+const isNew=e=>dn(e.date)>=-14;
+const nextDate=x=>x.dates.filter(d=>dn(d.date)>=0).sort((a,b)=>pd(a.date)-pd(b.date))[0];
+const stageName=x=>x.ended?'결말':x.stages[Math.min(x.cur,x.stages.length-1)];
+
+function ring(x){
+  const r=24,c=2*Math.PI*r,n=x.stages.length,k=x.ended?n:Math.min(x.cur,n),seg=c/n,gap=n>1?4:0;
+  let a='';
+  for(let i=0;i<n;i++)a+=`<circle cx="30" cy="30" r="${r}" fill="none" stroke="${i<k?'var(--blue)':i===k?'color-mix(in srgb,var(--blue) 45%,var(--soft))':'var(--line)'}" stroke-width="6" stroke-dasharray="${seg-gap} ${c}" stroke-dashoffset="${-i*seg}" transform="rotate(-90 30 30)"/>`;
+  const lb=x.ended?'<path d="M21 30l6 6 12-13" fill="none" stroke="var(--blue)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>':`<text x="30" y="35" text-anchor="middle" fill="var(--ink)" font-weight="900" style="font-size:14px">${k+1}/${n}</text>`;
+  return `<svg class="ring" viewBox="0 0 60 60" role="img" aria-label="${n}단계 중 ${Math.min(k+1,n)}단계">${a}${lb}</svg>`;
+}
+const steps=x=>`<div class="steps">${x.stages.map((s,i)=>`<div class="step ${x.ended||i<x.cur?'done':i===x.cur?'cur':''}"><div class="dot">${x.ended||i<x.cur?'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>':''}</div>${esc(s)}</div>`).join('')}</div>`;
+
+function home(){
+  const cats=[...new Set(D.issues.map(x=>x.cat))];
+  const pool=D.issues.filter(x=>cat==='all'||x.cat===cat);
+  const recent=pool.flatMap(x=>x.events.map(e=>({e,x}))).filter(o=>isNew(o.e)).sort((a,b)=>pd(b.e.date)-pd(a.e.date));
+  const up=pool.flatMap(x=>x.dates.filter(d=>dn(d.date)>=0).map(d=>({d,x}))).sort((a,b)=>pd(a.d.date)-pd(b.d.date));
+  const fresh=pool.filter(x=>x.events.some(isNew)).length;
+  const wd='일월화수목금토'[T.getDay()];
+  app.innerHTML=`<div class="dt">${T.getMonth()+1}월 ${T.getDate()}일 ${wd}요일</div>
+  <h1>추적 중인 이슈 ${pool.length}건 중<br><b>${fresh}건</b>에 최근 2주 새 진행이 있어요</h1>
+  <div class="chips">${['all',...cats].map(c=>`<button class="tg" data-cat="${esc(c)}" aria-pressed="${cat===c}">${c==='all'?'전체':esc(c)}</button>`).join('')}</div>
+  <div class="cols">
+    <section class="box"><h2>최근 2주 진행</h2><ul class="feed">${recent.slice(0,6).map(({e,x})=>`<li><a href="#${esc(x.id)}"><span class="d">${md(e.date)}</span><span><span class="x">${esc(e.text)}</span><small>${esc(x.title)}</small></span></a></li>`).join('')||'<li class="empty">최근 2주 동안 새로 진행된 일이 없어요</li>'}</ul></section>
+    <section class="box"><h2>다가오는 일정</h2><ul class="feed">${up.slice(0,5).map(({d,x})=>`<li><a href="#${esc(x.id)}"><span class="dday">D-${dn(d.date)}</span><span><span class="x">${esc(d.label)}</span><small>${esc(x.title)} · ${ymd(d.date)}</small></span></a></li>`).join('')||'<li class="empty">예정된 일정이 없어요</li>'}</ul></section>
+  </div>
+  <h2>추적 중인 이슈</h2>
+  <div class="list">${pool.map(x=>{const l=last(x),nw=x.events.some(isNew),nx=nextDate(x);
+    return `<a class="item" href="#${esc(x.id)}">${ring(x)}<div><div class="t">${esc(x.title)}</div><div class="s">최근 · ${l?esc(l.text):'기록 없음'}</div></div>
+    <div class="r">${nw?'<span class="pill new">새 진행</span>':''}<span class="pill b">${esc(stageName(x))}</span>${nx?`<span class="hint">다음 일정 D-${dn(nx.date)}</span>`:''}</div></a>`}).join('')}</div>
+  ${D.log&&D.log.length?`<section class="box" style="margin-top:28px"><h2>업데이트 기록</h2><ul class="log">${D.log.slice(-7).reverse().map(l=>`<li><span>${ymd(l.date)}</span><span>${esc(l.text)}</span></li>`).join('')}</ul></section>`:''}`;
+}
+
+function detail(x){
+  const l=last(x),nx=nextDate(x);
+  app.innerHTML=`<a href="#home" class="back">← 전체 이슈</a>
+  <div class="chain"><span class="pill cp">${esc(x.cat)}</span>${x.chain.map(c=>`<span class="pill">${esc(c)}</span>`).join('<span>→</span>')}</div>
+  <h1 style="margin-top:12px">${esc(x.title)}</h1>
+  <div class="kpis">
+    <div class="kpi"><b class="b">${esc(stageName(x))}</b><span>현재 단계 (${Math.min(x.cur+1,x.stages.length)}/${x.stages.length})</span></div>
+    <div class="kpi"><b>${l?ymd(l.date):'—'}</b><span>최근 진행</span></div>
+    ${TR[x.id]&&TR[x.id].points&&TR[x.id].points.length?`<div class="kpi"><b>${Math.round(TR[x.id].points[TR[x.id].points.length-1][1])}%</b><span>지금 검색 관심도 (정점 대비)</span></div>`:`<div class="kpi"><b>${x.events.length}건</b><span>전체 기록</span></div>`}
+    <div class="kpi"><b class="${nx?'b':''}">${nx?'D-'+dn(nx.date):'—'}</b><span>다음 일정</span></div>
+  </div>
+  <section class="box"><div class="hd" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">지금 어디까지 왔나</h2><span class="hint">공식 확인된 단계만 반영</span></div>
+    ${steps(x)}
+    ${x.dates.length?`<div class="dd">${x.dates.slice().sort((a,b)=>pd(a.date)-pd(b.date)).map(d=>{const n=dn(d.date);return `<div><span class="dday" style="${n<0?'color:var(--mute)':''}">${n<0?'지남':'D-'+n}</span><span>${esc(d.label)} <span class="hint">· ${ymd(d.date)}</span></span></div>`}).join('')}</div>`:''}
+  </section>
+  <section class="box sec"><div class="legend"><span><i style="background:var(--blue)"></i>1차 자료 (정부·기관 발표)</span><span><i style="border:2.5px solid var(--blue)"></i>언론 보도</span><span><i style="background:var(--grey)"></i>예정 일정</span>${TR[x.id]?'<span><i style="background:#c9ced6;border-radius:2px;height:3px"></i>검색 관심도</span>':''}</div>
+    <div class="fig" id="figw"><svg id="tlc" role="img" aria-label="진행 기록 타임라인"></svg></div></section>
+  <div class="seg" role="tablist">${[['fact','진행 기록'],['stat','관련 통계']].map(([k,t])=>`<button role="tab" data-tab="${k}" class="${tab===k?'on':''}" aria-selected="${tab===k}">${t}</button>`).join('')}</div>
+  <div id="panel"></div>
+  <h2 style="margin-top:36px">나만 보는 메모</h2>
+  <textarea id="memo" placeholder="이 이슈에 대한 내 생각을 적어두세요. 이 기기에만 저장돼요.">${esc(memo[x.id]||'')}</textarea>
+  <p class="hint" id="mst">&nbsp;</p>`;
+  panel(x);
+  document.getElementById('memo').addEventListener('input',e=>{memo[x.id]=e.target.value;put('iy-live-memo',memo);document.getElementById('mst').textContent='저장됐어요'});
+  if(TR[x.id]&&TR[x.id].points&&TR[x.id].points.length>1)document.getElementById('figw').style.height='320px';
+  const s=document.getElementById('tlc');
+  if(ro)ro.disconnect();ro=new ResizeObserver(()=>chart(s,x));ro.observe(s);
+}
+
+function panel(x){
+  const p=document.getElementById('panel');
+  if(tab==='fact'){
+    p.innerHTML=`<ul class="tl">${sorted(x).map(e=>`<li class="${e.type==='1차 자료'?'p':''}"><div class="d">${ymd(e.date)}<span class="pill ${e.type==='1차 자료'?'b':''}">${esc(e.type)}</span>${isNew(e)?'<span class="pill new">새 진행</span>':''}</div><div class="x">${esc(e.text)}</div><a class="src" href="${safeUrl(e.url)}" target="_blank" rel="noopener">출처 · ${esc(e.src)}</a></li>`).join('')}</ul>`;
+  }else{
+    p.innerHTML=`<p class="hint" style="margin:14px 0 0">전문가 의견 대신 이슈와 관련된 수치를 출처와 함께 보여줘요.</p><div class="stats">${(x.stats||[]).map(r=>`<div class="stat"><span class="hint">${esc(r.label)}</span><b>${esc(r.value)}</b><span class="hint">출처 · ${esc(r.src)}</span></div>`).join('')||'<p class="empty">아직 정리된 통계가 없어요</p>'}</div>`;
+  }
+}
+
+function chart(s,x){
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const tr=(TR[x.id]&&TR[x.id].points||[]).map(p=>[pd(p[0]),+p[1]]);
+  const ev=x.events.map(e=>pd(e.date)),fu=x.dates.map(d=>pd(d.date));
+  const all=[...ev,...fu,T,...tr.map(p=>p[0])];let a=Math.min(...all),b=Math.max(...all);
+  const pad=(b-a)*.03||864e5*7;a-=pad;b+=pad;
+  const L=12,R=12,X=t=>L+(t-a)/(b-a)*(W-L-R);
+  const has=tr.length>1, top=22, iy=has?H*.52:0;
+  const y1=has?iy+30:H*.34,y2=has?iy+62:H*.62,ax=H-30;
+  let g='';
+  if(has){
+    const Y=v=>top+(iy-top)*(1-v/100);
+    const line=tr.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('');
+    const pk=tr.reduce((m,p)=>p[1]>m[1]?p:m,tr[0]),last=tr[tr.length-1];
+    g+=`<defs><linearGradient id="ig" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#eef0f4" stop-opacity=".28"/><stop offset="1" stop-color="#eef0f4" stop-opacity="0"/></linearGradient></defs>`;
+    g+=`<line x1="${L}" x2="${W-R}" y1="${iy}" y2="${iy}" stroke="var(--line)"/>`;
+    g+=`<path d="${line}L${X(last[0])},${iy}L${X(tr[0][0])},${iy}Z" fill="url(#ig)"/><path d="${line}" fill="none" stroke="#c9ced6" stroke-width="2.5" stroke-linejoin="round"/>`;
+    g+=`<circle cx="${X(pk[0])}" cy="${Y(pk[1])}" r="4.5" fill="#eef0f4"/><text x="${X(pk[0])+(X(pk[0])>W-90?-8:8)}" y="${Y(pk[1])+4}" text-anchor="${X(pk[0])>W-90?'end':'start'}" fill="#eef0f4" font-weight="700">정점</text>`;
+    g+=`<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="4.5" fill="var(--grey)" stroke="#eef0f4" stroke-width="2"/>`;
+    g+=`<text x="${L}" y="${top-6}" fill="var(--mute)">검색 관심도 (정점=100) · 지금 ${Math.round(last[1])}</text>`;
+  }
+  g+=`<line x1="${L}" x2="${W-R}" y1="${ax}" y2="${ax}" stroke="var(--line)" stroke-width="2"/>`;
+  g+=`<text x="${L}" y="${y1-12}" fill="var(--mute)">1차 자료</text><text x="${L}" y="${y2-12}" fill="var(--mute)">보도</text>`;
+  const tx=X(T);g+=`<line x1="${tx}" x2="${tx}" y1="10" y2="${ax}" stroke="var(--ink)" stroke-dasharray="3 4" opacity=".5"/><text x="${tx}" y="${H-8}" text-anchor="middle" fill="var(--ink)" font-weight="700">오늘</text>`;
+  const st=new Date(a+pad);
+  if(X(+st)<tx-60)g+=`<text x="${X(+st)}" y="${H-8}" fill="var(--mute)">${st.getFullYear()+'.'+(st.getMonth()+1)}</text>`;
+  x.dates.forEach(d=>{const cx=X(pd(d.date));g+=`<rect x="${cx-6}" y="${y1-6}" width="12" height="12" transform="rotate(45 ${cx} ${y1})" fill="var(--grey)"><title>${esc(ymd(d.date)+' 예정 · '+d.label)}</title></rect>`});
+  x.events.forEach(e=>{const cx=X(pd(e.date)),pri=e.type==='1차 자료',y=pri?y1:y2;
+    g+=`<line x1="${cx}" x2="${cx}" y1="${has?top:y+8}" y2="${ax}" stroke="var(--blue)" opacity="${has?.18:.25}"/><circle cx="${cx}" cy="${y}" r="7" fill="${pri?'var(--blue)':'var(--bg)'}" stroke="var(--blue)" stroke-width="3"><title>${esc(ymd(e.date)+' · '+e.text)}</title></circle>`});
+  s.innerHTML=g;
+}
+
+function route(){
+  const h=decodeURIComponent(location.hash.slice(1));
+  if(byId[h])detail(byId[h]);else home();
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-cat]');if(c){cat=c.dataset.cat;home();return}
+  const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;document.querySelectorAll('[data-tab]').forEach(z=>{z.classList.toggle('on',z===t);z.setAttribute('aria-selected',z===t)});panel(byId[decodeURIComponent(location.hash.slice(1))]);}
+});
+window.addEventListener('hashchange',()=>{tab='fact';route();window.scrollTo(0,0)});
+fetch('trend.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(j=>{TR=(j&&j.series)||{};if(D)route()}).catch(()=>{});
+fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{
+  D=j;D.issues=(D.issues||[]).filter(x=>x&&x.id&&Array.isArray(x.events)&&Array.isArray(x.stages));D.issues.forEach(x=>{x.dates=x.dates||[];byId[x.id]=x});
+  if(D.updated){const u=new Date(D.updated);document.getElementById('upd').textContent='업데이트 '+(u.getMonth()+1)+'.'+u.getDate()+' '+String(u.getHours()).padStart(2,'0')+':'+String(u.getMinutes()).padStart(2,'0')}
+  route();
+}).catch(()=>{app.innerHTML='<div class="err"><h2>데이터를 불러오지 못했어요</h2><p class="hint">잠시 뒤 새로고침해 주세요.</p></div>'});
+}
+</script>
+</body>
+</html>

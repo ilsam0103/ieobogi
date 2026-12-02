@@ -1,0 +1,30 @@
+name: 검색량 업데이트
+
+on:
+  schedule:
+    - cron: "10 21 * * *"   # 매일 한국시간 오전 6시 10분
+  workflow_dispatch:         # Actions 탭에서 수동 실행 가능
+
+permissions:
+  contents: write
+
+jobs:
+  trend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 네이버 검색어 트렌드 받기
+        env:
+          NAVER_API_KEY_ID: ${{ secrets.NAVER_API_KEY_ID }}
+          NAVER_API_KEY: ${{ secrets.NAVER_API_KEY }}
+          NAVER_TREND_URL: ${{ vars.NAVER_TREND_URL }}
+        run: python scripts/fetch_trend.py
+      - name: 바뀐 내용 저장
+        run: |
+          git config user.name "ieobogi-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add trend.json
+          git diff --cached --quiet || (git commit -m "검색량 업데이트 $(date -u +%F)" && git push)
